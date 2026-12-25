@@ -25,6 +25,14 @@ import {
 } from '../ha/publish_device';
 
 /**
+ * Renders `None` (shown as unknown in Home Assistant) until a scene has been
+ * reported, instead of logging a template error on every update.
+ */
+function sceneTemplate(addr: string): string {
+  return `{{ (value_json['${addr}'] | default({})).scene | default(none) }}`;
+}
+
+/**
  * Creates MQTT components for a single *scene_ctrl* service.
  */
 export function scene_ctrl__components(
@@ -62,7 +70,7 @@ export function scene_ctrl__components(
       entity_category: 'diagnostic',
       name: 'Scene (last value)',
       unit_of_measurement: '',
-      value_template: `{{ value_json['${svc.addr}'].scene }}`,
+      value_template: sceneTemplate(svc.addr),
     };
   }
 
@@ -77,7 +85,7 @@ export function scene_ctrl__components(
       options: supScenes,
       command_topic: commandTopic,
       optimistic: false,
-      value_template: `{{ value_json['${svc.addr}'].scene }}`,
+      value_template: sceneTemplate(svc.addr),
     };
 
     commandHandlers[commandTopic] = async (payload: string) => {

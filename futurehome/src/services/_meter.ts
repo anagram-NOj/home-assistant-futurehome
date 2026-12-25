@@ -258,6 +258,22 @@ const METER_VALUE_NAMES: Record<string, string> = {
   freq: 'Frequency',
 };
 
+/**
+ * Template for a meter value. Devices may advertise units they never report
+ * (e.g. power factor). An empty render makes Home Assistant ignore the update
+ * instead of logging a template error, and the value stays unknown. It must not
+ * be 0, which an energy meter would treat as a reset.
+ */
+function meterTemplate(addr: string, ...path: string[]): string {
+  const steps = path
+    .map((key) => `{% set v = v.get('${key}') if v is mapping else none %}`)
+    .join('');
+  return (
+    `{% set v = value_json.get('${addr}') %}${steps}` +
+    `{% if v is not none %}{{ v }}{% endif %}`
+  );
+}
+
 export function _meter__components(
   topicPrefix: string,
   device: VinculumPd7Device,
@@ -382,7 +398,7 @@ export function _meter__components(
         entity_category: 'diagnostic',
         name: friendlyName,
         state_class: stateClass,
-        value_template: `{{ value_json['${svc.addr}'].meter.${unit}.val | default(0) }}`,
+        value_template: meterTemplate(svc.addr, 'meter', unit, 'val'),
       };
 
       if (haUnit) {
@@ -480,7 +496,7 @@ export function _meter__components(
         entity_category: 'diagnostic',
         name: friendlyName,
         state_class: stateClass,
-        value_template: `{{ value_json['${svc.addr}'].meter_export.${unit}.val | default(0) }}`,
+        value_template: meterTemplate(svc.addr, 'meter_export', unit, 'val'),
       };
 
       if (haUnit) {
@@ -581,7 +597,7 @@ export function _meter__components(
         entity_category: 'diagnostic',
         name: friendlyName,
         state_class: stateClass,
-        value_template: `{{ value_json['${svc.addr}'].meter_ext.${valueName} | default(0) }}`,
+        value_template: meterTemplate(svc.addr, 'meter_ext', valueName),
       };
 
       if (unit) {

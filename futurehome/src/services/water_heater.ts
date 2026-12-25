@@ -112,7 +112,7 @@ export function water_heater__components(
   // Add current temperature from paired sensor_wattemp service
   const sensorWattempAddr = replaceSvcInAddr(svc.addr, 'sensor_wattemp');
   waterHeaterComponent.current_temperature_topic = stateTopic;
-  waterHeaterComponent.current_temperature_template = `{{ value_json['${sensorWattempAddr}'].sensor | default(0) }}`;
+  waterHeaterComponent.current_temperature_template = `{{ (value_json['${sensorWattempAddr}'] | default({})).sensor | default(none) }}`;
 
   // Add operation state if supported
   if (supStates.length > 0) {

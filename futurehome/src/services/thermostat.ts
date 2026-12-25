@@ -50,6 +50,21 @@ function findTemperatureSensor(
   return undefined;
 }
 
+/**
+ * Template for a setpoint. Renders `None` (shown as unknown in Home Assistant)
+ * when the hub hasn't reported it, instead of a made-up temperature.
+ *
+ * @param types Jinja expressions of the setpoint types to try, in order
+ */
+function setpointTemplate(addr: string, ...types: string[]): string {
+  return (
+    `{% set svc = value_json.get('${addr}') or {} %}` +
+    `{% set setpoints = svc.get('setpoint') or {} %}` +
+    `{% set setpoint = ${types.map((type) => `setpoints.get(${type})`).join(' or ')} or {} %}` +
+    `{{ setpoint.get('temp') }}`
+  );
+}
+
 export function thermostat__components(
   topicPrefix: string,
   device: VinculumPd7Device,
@@ -164,7 +179,7 @@ export function thermostat__components(
     mode_command_topic: modeCommandTopic,
     // mode_state_topic seems to be required for mode state to be reported correctly in HA
     mode_state_topic: stateTopic,
-    mode_state_template: `{{ value_json['${svc.addr}'].mode | default('off') }}`,
+    mode_state_template: `{{ (value_json['${svc.addr}'] | default({})).mode | default(none) }}`,
     optimistic: false,
     temp_step: supStep,
     temperature_unit: 'C',
@@ -174,7 +189,7 @@ export function thermostat__components(
   const temperatureSensor = findTemperatureSensor(topicPrefix, device, context);
   if (temperatureSensor) {
     climateComponent.current_temperature_topic = temperatureSensor.stateTopic;
-    climateComponent.current_temperature_template = `{{ value_json['${temperatureSensor.addr}'].sensor | default(0) }}`;
+    climateComponent.current_temperature_template = `{{ (value_json['${temperatureSensor.addr}'] | default({})).sensor | default(none) }}`;
   }
 
   // Add action/state reporting if supported
@@ -198,15 +213,19 @@ export function thermostat__components(
     climateComponent.temperature_low_command_topic = tempLowCommandTopic;
     climateComponent.temperature_high_state_topic = stateTopic;
     climateComponent.temperature_low_state_topic = stateTopic;
-    climateComponent.temperature_high_state_template = `{{ value_json['${svc.addr}'].setpoint.cool.temp | default(25) }}`;
-    climateComponent.temperature_low_state_template = `{{ value_json['${svc.addr}'].setpoint.heat.temp | default(20) }}`;
+    climateComponent.temperature_high_state_template = setpointTemplate(svc.addr, `'cool'`);
+    climateComponent.temperature_low_state_template = setpointTemplate(svc.addr, `'heat'`);
   } else if (supSetpoints.length > 0) {
     // Single setpoint system
     climateComponent.temperature_command_topic = tempCommandTopic;
     climateComponent.temperature_state_topic = stateTopic;
     // Use the first available setpoint or try to find the current mode's setpoint
     const primarySetpoint = supSetpoints[0];
-    climateComponent.temperature_state_template = `{% set mode = value_json['${svc.addr}'].mode | default('${primarySetpoint}') %}{% set setpoint = value_json['${svc.addr}'].setpoint %}{% if setpoint[mode] %}{{ setpoint[mode].temp | default(20) }}{% else %}{{ setpoint['${primarySetpoint}'].temp | default(20) }}{% endif %}`;
+    climateComponent.temperature_state_template = setpointTemplate(
+      svc.addr,
+      `svc.get('mode')`,
+      `'${primarySetpoint}'`,
+    );
   }
 
   components[svc.addr] = climateComponent;
