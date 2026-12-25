@@ -142,6 +142,8 @@ const serviceHandlers: {
   sensor_lumin: _sensor_numeric__components,
   sensor_moist: _sensor_numeric__components,
   sensor_noise: _sensor_numeric__components,
+  // Energy prices, not supported
+  sensor_price: ignoreService,
   sensor_power: _sensor_numeric__components,
   sensor_presence: _sensor_binary__components,
   sensor_rain: _sensor_numeric__components,
