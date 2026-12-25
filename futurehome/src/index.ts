@@ -26,6 +26,7 @@ import {
   publishHubModeFromHouseResponse,
 } from './ha/hub_mode';
 import { publishSceneEvent } from './ha/scene_events';
+import { findThermostatChannels } from './ha/thermostat_channels';
 import { HubConnection, hubConnectionTopic } from './ha/hub_connection';
 
 (async () => {
@@ -175,9 +176,30 @@ import { HubConnection, hubConnectionTopic } from './ha/hub_connection';
     await delay(1000);
   }
 
+  // Topics with a device in Home Assistant, including from earlier runs
+  const publishedConfigs = new Set(haConfig.map((msg) => msg.topic));
+
   const vinculumDevicesToHa = async (devices: FimpResponse) => {
     const commandHandlers: CommandHandlers = {};
+    const channels = findThermostatChannels(devices.val.param.device);
+
+    // Devices published by an earlier version have to be gone before their
+    // sensors are added to the thermostat, since the unique IDs are the same.
+    const obsolete = [...channels.mergedIds]
+      .map((id) => `homeassistant/device/futurehome_${hubId}_${id}/config`)
+      .filter((topic) => publishedConfigs.delete(topic));
+    for (const topic of obsolete) {
+      ha?.publish(topic, '', { retain: true, qos: 2 });
+      await delay(50);
+    }
+    if (obsolete.length) {
+      await delay(2000);
+    }
+
     for (const device of devices.val.param.device) {
+      if (channels.mergedIds.has(device.id)) {
+        continue;
+      }
       try {
         const vinculumDeviceData: VinculumPd7Device = device;
         const deviceId = vinculumDeviceData.id.toString();
@@ -202,11 +224,15 @@ import { HubConnection, hubConnectionTopic } from './ha/hub_connection';
           hubIp,
           vinculumDeviceData,
           allDevices: devices.val.param.device,
+          thermostatSensors: channels.sensors.get(device.id),
           deviceInclusionReport,
           thingsplexUsername,
           thingsplexPassword,
           thingsplexAllowEmpty,
         });
+        publishedConfigs.add(
+          `homeassistant/device/futurehome_${hubId}_${deviceId}/config`,
+        );
         await delay(50);
 
         Object.assign(commandHandlers, result.commandHandlers);

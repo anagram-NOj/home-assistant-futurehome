@@ -103,6 +103,42 @@ const devices = [
   },
 ];
 
+// The channels of a Heatit Z-TRM3, with names as a user could have set them
+const channel = (id, group, name, services) => ({
+  id,
+  client: { name },
+  thing: 12,
+  modelAlias: 'Heatit - Z-TRM3',
+  fimp: { adapter: 'zwave-ad', address: '7', group },
+  services: Object.fromEntries(
+    Object.entries({ dev_sys: {}, ...services }).map(([service, props]) => [
+      service,
+      {
+        addr: addr(service, `7_${group.slice(3)}`),
+        enabled: true,
+        intf: service === 'meter_elec' ? ['evt.meter.report'] : [],
+        props,
+      },
+    ]),
+  ),
+});
+const heating = {
+  meter_elec: { sup_units: ['W', 'kWh'] },
+  thermostat: { sup_modes: ['off', 'heat'], sup_setpoints: ['heat'] },
+};
+const temperature = { basic: {}, sensor_temp: { sup_units: ['C'] } };
+const zTrm3 = [
+  channel(12, 'ch_0', 'Heatit - Z-TRM3 Bad', { ...heating, version: {} }),
+  channel(13, 'ch_1', 'Varmekabel', heating),
+  channel(14, 'ch_2', 'Vegg', temperature),
+  channel(15, 'ch_3', 'Heatit - Z-TRM3 ch_3', temperature),
+  channel(16, 'ch_4', 'Gulv', {
+    ...temperature,
+    sensor_temp: { sup_units: ['C'], thing_role: 'main' },
+  }),
+];
+devices.push(...zTrm3);
+
 const value = (val, extra = {}) => ({ ts: '2026-12-25 12:00:00 +0100', val, ...extra });
 const state = () => [
   {
@@ -138,6 +174,33 @@ const state = () => [
       },
     ],
   },
+  {
+    id: 13,
+    services: [
+      {
+        name: 'thermostat',
+        addr: addr('thermostat', '7_1'),
+        attributes: [
+          { name: 'mode', values: [value('heat')] },
+          { name: 'setpoint', values: [value({ type: 'heat', temp: '25', unit: 'C' })] },
+        ],
+      },
+    ],
+  },
+  ...[
+    [14, 2, 16.8],
+    [15, 3, 0],
+    [16, 4, 25.2],
+  ].map(([id, ch, val]) => ({
+    id,
+    services: [
+      {
+        name: 'sensor_temp',
+        addr: addr('sensor_temp', `7_${ch}`),
+        attributes: [{ name: 'sensor', values: [value(val)] }],
+      },
+    ],
+  })),
 ];
 
 /** A hub that answers what the add-on asks for and records its commands. */
@@ -197,7 +260,8 @@ async function startHomeAssistant() {
     port: broker.port,
     topics,
     history,
-    publish: (topic, payload) => client.publishAsync(topic, payload, { qos: 1 }),
+    publish: (topic, payload, options) =>
+      client.publishAsync(topic, payload, { qos: 1, ...options }),
     async stop() {
       await client.endAsync(true);
       await broker.stop();
@@ -233,4 +297,4 @@ function startAddon(ha) {
   return addon;
 }
 
-module.exports = { HUB_ID, addr, sleep, waitFor, startHub, startHomeAssistant, startAddon };
+module.exports = { HUB_ID, zTrm3, addr, sleep, waitFor, startHub, startHomeAssistant, startAddon };

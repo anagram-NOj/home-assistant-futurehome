@@ -67,6 +67,8 @@ export type VinculumPd7Device = {
     adapter?: 'zigbee' | 'zwave-ad' | string | null;
     // FIMP Device address (ID) in the context of its adapter.
     address?: string | null;
+    // Channel of a multi-channel device, e.g. "ch_1". "ch_0" is the root device.
+    group?: string | null;
   } | null;
   // FIMP Thing Address (ID).
   thing?: string | null;

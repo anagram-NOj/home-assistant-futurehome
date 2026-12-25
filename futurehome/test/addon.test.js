@@ -21,9 +21,11 @@ let hub, ha, addon;
 before(async () => {
   hub = await startHub();
   ha = await startHomeAssistant();
+  // Left behind by an earlier version
+  await ha.publish(`${PREFIX}_14/config`, '{}', { retain: true });
   addon = startAddon(ha);
   await waitFor(() => ha.topics[CONNECTION] === 'online', 'the hub connection');
-  await waitFor(() => ha.topics[`${PREFIX}_hub/config`], 'the hub device');
+  await waitFor(() => ha.topics[`${PREFIX}_hub/config`], 'the hub device', 20000);
 });
 after(async () => {
   await addon?.kill();
@@ -66,6 +68,29 @@ test('a thermostat shows whether it is heating, based on its power meter', () =>
   const climate = component(2, addr('thermostat', '6_1'));
   assert.equal(climate.act_t, `${PREFIX}_2/state`);
   assert.ok(climate.act_tpl.includes(addr('meter_elec', '6_1')));
+});
+
+test('the channels of a thermostat are one device', () => {
+  for (const id of [12, 14, 15, 16]) {
+    assert.ok(!ha.topics[`${PREFIX}_${id}/config`], `device ${id}`);
+  }
+  const sensors = [2, 3, 4].map((ch) => component(13, addr('sensor_temp', `7_${ch}`)));
+  assert.deepEqual(
+    sensors.map((s) => [s.name, s.stat_t, s.en]),
+    [
+      ['Internal temperature', `${PREFIX}_14/state`, true],
+      ['External temperature', `${PREFIX}_15/state`, false],
+      ['Floor temperature', `${PREFIX}_16/state`, true],
+    ],
+  );
+});
+
+test('devices of an earlier version are removed before the thermostat is published', () => {
+  const index = (topic, empty) =>
+    ha.history.findIndex(([t, p]) => t === topic && (p === '') === empty);
+  const removed = index(`${PREFIX}_14/config`, true);
+  assert.ok(removed >= 0);
+  assert.ok(removed < index(`${PREFIX}_13/config`, false));
 });
 
 test('the price sensor is ignored without an error', () => {

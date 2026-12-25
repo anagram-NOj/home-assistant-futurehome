@@ -39,6 +39,8 @@ import { ha } from './globals';
 import { hubConnectionTopic } from './hub_connection';
 import { HaDeviceConfig } from './ha_device_config';
 import { HaMqttComponent } from './mqtt_components/_component';
+import { SensorComponent } from './mqtt_components/sensor';
+import { ThermostatSensor } from './thermostat_channels';
 
 export type ServiceComponentsCreationResult = {
   components: { [key: string]: HaMqttComponent };
@@ -217,6 +219,8 @@ export function haPublishDevice(parameters: {
   vinculumDeviceData: VinculumPd7Device;
   // All devices on the hub, including `vinculumDeviceData`.
   allDevices: VinculumPd7Device[];
+  // Sensors on other channels of this thermostat, shown as part of it.
+  thermostatSensors?: ThermostatSensor[];
   deviceInclusionReport: InclusionReport | undefined;
   thingsplexUsername: string;
   thingsplexPassword: string;
@@ -274,6 +278,21 @@ export function haPublishDevice(parameters: {
 
     Object.assign(components, result.components);
     Object.assign(handlers, result.commandHandlers);
+  }
+
+  for (const sensor of parameters.thermostatSensors ?? []) {
+    components[sensor.svc.addr] = {
+      ..._sensor_numeric__components(
+        topicPrefixForDevice(sensor.device),
+        sensor.device,
+        sensor.svc,
+        'sensor_temp',
+      )?.components[sensor.svc.addr],
+      name: sensor.name,
+      state_class: 'measurement',
+      state_topic: `${topicPrefixForDevice(sensor.device)}/state`,
+      enabled_by_default: sensor.enabledByDefault,
+    } as SensorComponent;
   }
 
   if (
