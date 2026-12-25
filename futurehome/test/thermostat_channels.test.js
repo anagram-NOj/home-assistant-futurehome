@@ -55,3 +55,19 @@ test('nothing is hidden unless it is shown elsewhere', () => {
   assert.deepEqual(merged([thermostat, { ...room, thing: undefined }]), []);
   assert.deepEqual(merged([root, room]), [14]);
 });
+
+test('thermostats of other types are left as they are', () => {
+  const services = { thermostat: svc, sensor_temp: svc };
+  const zwave = { id: 1, thing: 1, fimp: { adapter: 'zwave-ad', address: '1', group: 'ch_0' }, services };
+  const zigbee = { id: 2, thing: 2, fimp: { adapter: 'zigbee', address: '2' }, services };
+  const cloud = { id: 3, services };
+  const zones = [1, 2, 3].map((n) => ({
+    id: 10 + n,
+    thing: 4,
+    fimp: { adapter: 'zwave-ad', address: '4', group: `ch_${n}` },
+    services: { thermostat: svc },
+  }));
+  const { sensors, mergedIds } = findThermostatChannels([zwave, zigbee, cloud, ...zones]);
+  assert.equal(mergedIds.size, 0);
+  assert.ok([...sensors.values()].every((s) => s.length === 0));
+});

@@ -2,6 +2,7 @@
 const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const {
+  hubState,
   HUB_ID,
   addr,
   sleep,
@@ -64,10 +65,19 @@ test('a thermostat without a reported range allows 5 °C', () => {
   assert.equal(component(2, addr('thermostat', '6_1')).min_temp, 5);
 });
 
-test('a thermostat shows whether it is heating, based on its power meter', () => {
-  const climate = component(2, addr('thermostat', '6_1'));
-  assert.equal(climate.act_t, `${PREFIX}_2/state`);
-  assert.ok(climate.act_tpl.includes(addr('meter_elec', '6_1')));
+test('a thermostat shows whether it is heating, also after a restart', async () => {
+  const topic = `${PREFIX}_13/heating/state`;
+  assert.equal(component(13, addr('thermostat', '7_1')).act_t, topic);
+  const action = () => ha.topics[topic] && JSON.parse(ha.topics[topic]).action;
+  hub.sendState();
+  await waitFor(() => action() === 'heating', 'heating');
+
+  await addon.kill();
+  hubState.heatingPower = 0.2;
+  addon = startAddon(ha);
+  await waitFor(() => action() === 'idle', 'idle');
+  await waitFor(() => ha.topics[CONNECTION] === 'online', 'the hub connection');
+  await sleep(4000); // until all devices have been published
 });
 
 test('the channels of a thermostat are one device', () => {

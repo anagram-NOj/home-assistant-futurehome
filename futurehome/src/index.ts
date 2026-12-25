@@ -26,6 +26,7 @@ import {
   publishHubModeFromHouseResponse,
 } from './ha/hub_mode';
 import { publishSceneEvent } from './ha/scene_events';
+import { restoreHeatingStatuses } from './ha/heating_action';
 import { findThermostatChannels } from './ha/thermostat_channels';
 import { HubConnection, hubConnectionTopic } from './ha/hub_connection';
 
@@ -71,6 +72,7 @@ import { HubConnection, hubConnectionTopic } from './ha/hub_connection';
     },
   });
   setHa(ha);
+  restoreHeatingStatuses(retainedMessages);
   log.info('Connected to HA broker');
 
   if (!demoMode && (!localApiUsername || !localApiPassword)) {

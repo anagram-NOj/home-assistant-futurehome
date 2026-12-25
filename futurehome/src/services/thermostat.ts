@@ -10,6 +10,7 @@ import {
   ServiceComponentsCreationResult,
   ServiceContext,
 } from '../ha/publish_device';
+import { trackHeatingAction } from '../ha/heating_action';
 import { haGetCachedState } from '../ha/update_state';
 
 /**
@@ -62,31 +63,6 @@ function setpointTemplate(addr: string, ...types: string[]): string {
     `{% set setpoints = svc.get('setpoint') or {} %}` +
     `{% set setpoint = ${types.map((type) => `setpoints.get(${type})`).join(' or ')} or {} %}` +
     `{{ setpoint.get('temp') }}`
-  );
-}
-
-/** Above the thermostat's own standby consumption, below any heating cable. */
-const HEATING_POWER_W = 5;
-
-/**
- * Template deriving whether a thermostat is heating from its power meter, for
- * thermostats that measure the load they switch but don't report a state (e.g.
- * Heatit Z-TRM3).
- *
- * If the meter has never counted any energy, the load isn't connected through
- * the thermostat (e.g. water-based heating). The status is then unknown.
- */
-function actionFromPowerTemplate(addr: string, meterAddr: string): string {
-  return (
-    `{% set mode = (value_json.get('${addr}') or {}).get('mode') %}` +
-    `{% set meter = (value_json.get('${meterAddr}') or {}).get('meter') or {} %}` +
-    `{% set power = (meter.get('W') or {}).get('val') %}` +
-    `{% set energy = (meter.get('kWh') or {}).get('val') %}` +
-    `{% if mode == 'off' %}off` +
-    `{% elif mode != 'heat' or power is not number %}None` +
-    `{% elif power > ${HEATING_POWER_W} %}heating` +
-    `{% elif energy is number and energy > 0 %}idle` +
-    `{% else %}None{% endif %}`
   );
 }
 
@@ -224,11 +200,12 @@ export function thermostat__components(
   } else {
     const meter = device.services?.meter_elec;
     if (meter?.addr && meter.props?.sup_units?.includes('W')) {
-      climateComponent.action_topic = stateTopic;
-      climateComponent.action_template = actionFromPowerTemplate(
-        svc.addr,
-        meter.addr,
-      );
+      climateComponent.action_topic = trackHeatingAction({
+        topicPrefix,
+        thermostatAddr: svc.addr,
+        meterAddr: meter.addr,
+      });
+      climateComponent.action_template = '{{ value_json.action }}';
     }
   }
 

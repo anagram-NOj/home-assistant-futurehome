@@ -1,6 +1,7 @@
 import { DeviceState } from '../fimp/state';
 import { log } from '../logger';
 import { ha } from './globals';
+import { updateHeatingAction } from './heating_action';
 
 /**
  * Example raw FIMP state input:
@@ -344,6 +345,7 @@ export function haUpdateState(parameters: {
 
   // ---- cache state for later incremental updates ----
   haStateCache[stateTopic] = haState;
+  updateHeatingAction(stateTopic, haState);
 }
 
 /**
@@ -436,6 +438,7 @@ export function haUpdateStateValueReport(parameters: {
     ha?.publish(stateTopic, JSON.stringify(payload), { retain: true, qos: 2 });
 
     haStateCache[stateTopic] = payload;
+    updateHeatingAction(stateTopic, payload);
   }
 }
 

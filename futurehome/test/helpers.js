@@ -140,6 +140,8 @@ const zTrm3 = [
 devices.push(...zTrm3);
 
 const value = (val, extra = {}) => ({ ts: '2026-12-25 12:00:00 +0100', val, ...extra });
+/** Values that tests can change */
+const hubState = { heatingPower: 880 };
 const state = () => [
   {
     id: 1,
@@ -185,6 +187,13 @@ const state = () => [
           { name: 'setpoint', values: [value({ type: 'heat', temp: '25', unit: 'C' })] },
         ],
       },
+      {
+        name: 'meter_elec',
+        addr: addr('meter_elec', '7_1'),
+        attributes: [
+          { name: 'meter', values: [value(hubState.heatingPower, { props: { unit: 'W' } })] },
+        ],
+      },
     ],
   },
   ...[
@@ -212,6 +221,17 @@ async function startHub() {
     answering: true,
     modeChange: 'accept', // or 'reject'
     stop: broker.stop,
+    /** Send the state without being asked, like when another app asks for it */
+    sendState: () =>
+      broker.aedes.publish({
+        topic: VINCULUM.replace('mt:cmd', 'mt:evt'),
+        payload: JSON.stringify({
+          type: 'evt.pd7.response',
+          serv: 'vinculum',
+          val: { param: { state: { devices: state() } } },
+        }),
+        qos: 1,
+      }),
   };
   broker.aedes.on('publish', (packet, client) => {
     if (!client || !packet.topic.startsWith('pt:j1/mt:cmd')) return;
@@ -297,4 +317,4 @@ function startAddon(ha) {
   return addon;
 }
 
-module.exports = { HUB_ID, zTrm3, addr, sleep, waitFor, startHub, startHomeAssistant, startAddon };
+module.exports = { hubState, HUB_ID, zTrm3, addr, sleep, waitFor, startHub, startHomeAssistant, startAddon };
