@@ -62,6 +62,12 @@ test('a thermostat without a reported range allows 5 °C', () => {
   assert.equal(component(2, addr('thermostat', '6_1')).min_temp, 5);
 });
 
+test('a thermostat shows whether it is heating, based on its power meter', () => {
+  const climate = component(2, addr('thermostat', '6_1'));
+  assert.equal(climate.act_t, `${PREFIX}_2/state`);
+  assert.ok(climate.act_tpl.includes(addr('meter_elec', '6_1')));
+});
+
 test('the price sensor is ignored without an error', () => {
   assert.doesNotMatch(addon.log, /No handler for service/);
 });

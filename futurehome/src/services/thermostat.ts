@@ -65,6 +65,31 @@ function setpointTemplate(addr: string, ...types: string[]): string {
   );
 }
 
+/** Above the thermostat's own standby consumption, below any heating cable. */
+const HEATING_POWER_W = 5;
+
+/**
+ * Template deriving whether a thermostat is heating from its power meter, for
+ * thermostats that measure the load they switch but don't report a state (e.g.
+ * Heatit Z-TRM3).
+ *
+ * If the meter has never counted any energy, the load isn't connected through
+ * the thermostat (e.g. water-based heating). The status is then unknown.
+ */
+function actionFromPowerTemplate(addr: string, meterAddr: string): string {
+  return (
+    `{% set mode = (value_json.get('${addr}') or {}).get('mode') %}` +
+    `{% set meter = (value_json.get('${meterAddr}') or {}).get('meter') or {} %}` +
+    `{% set power = (meter.get('W') or {}).get('val') %}` +
+    `{% set energy = (meter.get('kWh') or {}).get('val') %}` +
+    `{% if mode == 'off' %}off` +
+    `{% elif mode != 'heat' or power is not number %}None` +
+    `{% elif power > ${HEATING_POWER_W} %}heating` +
+    `{% elif energy is number and energy > 0 %}idle` +
+    `{% else %}None{% endif %}`
+  );
+}
+
 export function thermostat__components(
   topicPrefix: string,
   device: VinculumPd7Device,
@@ -196,6 +221,15 @@ export function thermostat__components(
   if (supStates.length > 0) {
     climateComponent.action_topic = stateTopic;
     climateComponent.action_template = `{% set state = value_json['${svc.addr}'].state | default('idle') %}{{ {'idle': 'idle', 'heat': 'heating', 'cool': 'cooling', 'fan': 'fan'}.get(state, 'off') }}`;
+  } else {
+    const meter = device.services?.meter_elec;
+    if (meter?.addr && meter.props?.sup_units?.includes('W')) {
+      climateComponent.action_topic = stateTopic;
+      climateComponent.action_template = actionFromPowerTemplate(
+        svc.addr,
+        meter.addr,
+      );
+    }
   }
 
   // Add temperature ranges if available. Some thermostats (e.g. Heatit Z-TRM3)

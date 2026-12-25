@@ -87,6 +87,12 @@ const devices = [
         intf: ['cmd.setpoint.set', 'evt.setpoint.report'],
         props: { sup_modes: ['off', 'heat'], sup_setpoints: ['heat'] },
       },
+      meter_elec: {
+        addr: addr('meter_elec', '6_1'),
+        enabled: true,
+        intf: ['evt.meter.report'],
+        props: { sup_units: ['W', 'kWh'] },
+      },
       sensor_temp: {
         addr: addr('sensor_temp', '6_1'),
         enabled: true,
