@@ -1,5 +1,10 @@
 <!-- https://developers.home-assistant.io/docs/add-ons/presentation#keeping-a-changelog -->
 
+## 1.9.1-test.4 (25.12.2026)
+
+- The channels of a multi-channel thermostat (e.g. Heatit Z-TRM3) are shown as one device, with its temperature sensors named after the channel: Internal, External and Floor temperature. Existing sensors keep their entity IDs. The temperatures now also get long-term statistics.
+- Thermostats that measure their power use show whether they are heating or idle.
+
 ## 1.9.1-test.3 (25.12.2026)
 
 - Devices become unavailable when the hub hasn't answered for 2 minutes, or when the add-on stops. A new "Connection" sensor on the Smarthub device shows the same and can be used in automations. Previously the last values were shown as if they were current.
