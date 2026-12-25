@@ -1,5 +1,15 @@
 <!-- https://developers.home-assistant.io/docs/add-ons/presentation#keeping-a-changelog -->
 
+## 1.9.1-test.3 (25.12.2026)
+
+- Devices become unavailable when the hub hasn't answered for 2 minutes, or when the add-on stops. A new "Connection" sensor on the Smarthub device shows the same and can be used in automations. Previously the last values were shown as if they were current.
+- Commands sent while the hub is offline are dropped. Previously they were delivered when the hub came back.
+- A new house mode is shown only after the hub has accepted it.
+- Missing temperatures, setpoints and meter values are shown as unknown instead of made-up values, and no longer flood the Home Assistant log with template errors.
+- Thermostats that don't report a temperature range can be set down to 5 °C.
+- The hub's price sensor no longer logs an error.
+- The "Unpair Device" buttons are disabled by default for new devices.
+
 ## 1.9.1 (08.10.2026)
 
 - Fix water/fire/gas/heat alarms getting stuck active. Devices clear these with a single "idle" notification, which the hub sometimes files under a different event than the one raised (e.g. `level_drop: deactiv` after `leak: activ`), so the leak sensor stayed on forever. For these single-hazard alarm services a newer `deactiv` report now clears all events, both in the polled state (using the hub's timestamps) and for live reports. Multi-hazard services such as `alarm_burglar` are unchanged (by [@espensgr](https://github.com/espensgr)).
