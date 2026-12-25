@@ -1,6 +1,6 @@
 # https://developers.home-assistant.io/docs/add-ons/configuration#add-on-config
 name: Futurehome (test)
-version: '1.9.1-test.4'
+version: '1.9.1-test.5'
 slug: futurehome
 description: Local Futurehome Smarthub integration
 url: 'https://github.com/anagram-NOj/home-assistant-futurehome'

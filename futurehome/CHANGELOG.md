@@ -1,5 +1,10 @@
 <!-- https://developers.home-assistant.io/docs/add-ons/presentation#keeping-a-changelog -->
 
+## 1.9.1-test.5 (25.12.2026)
+
+- The channels of a Fibaro Single Switch 2 (FGS-213) are shown as one device, with its alarms and scenes. The S2 input is disabled by default. The Double Switch 2 (FGS-223) is unchanged, since it has two outputs.
+- Thermostats are only shown as idle once they are known to power a heating element. Water-based heating could otherwise be shown as idle while heating.
+
 ## 1.9.1-test.4 (25.12.2026)
 
 - The channels of a multi-channel thermostat (e.g. Heatit Z-TRM3) are shown as one device, with its temperature sensors named after the channel: Internal, External and Floor temperature. Existing sensors keep their entity IDs. The temperatures now also get long-term statistics.
