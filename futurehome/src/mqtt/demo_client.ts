@@ -6,6 +6,8 @@ import demo_data__state from './demo_data/state.json';
 import demo_data__device from './demo_data/device.json';
 
 export class DemoFimpMqttClient implements IMqttClient {
+  readonly connected = true;
+
   private messageHandlers = new Set<OnMessageCallback>();
   private errorHandlers = new Set<OnErrorCallback>();
   private onceConnectHandlers: (() => void)[] = [];
@@ -118,6 +120,7 @@ export class DemoFimpMqttClient implements IMqttClient {
 
   on(event: 'message', handler: OnMessageCallback): void;
   on(event: 'error', handler: OnErrorCallback): void;
+  on(event: 'connect' | 'close', handler: () => void): void;
   on(event: any, handler: any): void {
     if (event === 'message') {
       this.messageHandlers.add(handler);
@@ -142,7 +145,6 @@ export class DemoFimpMqttClient implements IMqttClient {
 
   once(event: 'connect', handler: () => void): void;
   once(event: 'error', handler: OnErrorCallback): void;
-  once(event: 'disconnect', handler: () => void): void;
   once(event: any, handler: any): void {
     if (event === 'connect') {
       this.onceConnectHandlers.push(handler);

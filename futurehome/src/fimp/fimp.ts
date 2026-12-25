@@ -71,6 +71,14 @@ export async function sendFimpMsg({
     ver: '1',
   });
 
+  // Fail right away instead of having the command take effect once the hub is
+  // back, which can be hours later.
+  if (!fimp?.connected) {
+    throw new Error(
+      `Not connected to the hub, dropping message (service: ${service}, cmd: ${cmd})`,
+    );
+  }
+
   return new Promise((resolve, reject) => {
     const timeout = setTimeout(() => {
       fimp?.removeListener('message', onResponse);
@@ -103,6 +111,7 @@ export async function sendFimpMsg({
 
       if (msg.corid === uid) {
         if (msg.type === 'evt.error.report') {
+          clearTimeout(timeout);
           fimp?.removeListener('message', onResponse);
 
           const error = new Error(
@@ -125,6 +134,7 @@ export async function sendFimpMsg({
 
       if (msg.topic === `pt:j1/mt:evt${address}`) {
         if (msg.type === 'evt.error.report') {
+          clearTimeout(timeout);
           fimp?.removeListener('message', onResponse);
 
           const error = new Error(

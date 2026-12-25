@@ -1,10 +1,21 @@
 import { connect, MqttClient, OnErrorCallback, OnMessageCallback } from 'mqtt';
+import { log } from '../logger';
 import { IMqttClient } from './interface';
 
 export class RealMqttClient implements IMqttClient {
   private client: MqttClient;
+  private unacknowledged = new Set<number>();
 
-  constructor() {
+  /**
+   * @param behavior.discardUnsentOnClose Never deliver a message after a
+   * reconnect. Needed for the hub, where messages are commands: turning on a
+   * heater hours after it was requested is worse than not doing it at all.
+   */
+  constructor(
+    private readonly behavior: { discardUnsentOnClose: boolean } = {
+      discardUnsentOnClose: false,
+    },
+  ) {
     this.client = {} as MqttClient; // gets initialized in connect()
   }
 
@@ -18,6 +29,21 @@ export class RealMqttClient implements IMqttClient {
     },
   ): void {
     this.client = connect(url, options);
+
+    // MQTT.js keeps messages the broker has not acknowledged and sends them
+    // again after reconnecting, no matter how much later that is.
+    if (this.behavior.discardUnsentOnClose) {
+      this.client.on('close', () => {
+        for (const messageId of this.unacknowledged) {
+          this.client.removeOutgoingMessage(messageId);
+        }
+        this.unacknowledged.clear();
+      });
+    }
+  }
+
+  get connected(): boolean {
+    return this.client.connected === true;
   }
 
   subscribe(
@@ -41,11 +67,30 @@ export class RealMqttClient implements IMqttClient {
       qos: 0 | 1 | 2;
     },
   ): void {
-    this.client.publish(topic, value, options);
+    if (!this.behavior.discardUnsentOnClose) {
+      this.client.publish(topic, value, options);
+      return;
+    }
+
+    if (!this.connected) {
+      log.warn(`Not connected, dropping message to topic "${topic}"`);
+      return;
+    }
+    let messageId: number | undefined;
+    this.client.publish(topic, value, options, () => {
+      if (messageId !== undefined) {
+        this.unacknowledged.delete(messageId);
+      }
+    });
+    if (options.qos > 0) {
+      messageId = this.client.getLastMessageId();
+      this.unacknowledged.add(messageId);
+    }
   }
 
   on(event: 'message', handler: OnMessageCallback): void;
   on(event: 'error', handler: OnErrorCallback): void;
+  on(event: 'connect' | 'close', handler: () => void): void;
   on(event: any, handler: any): void {
     this.client.on(event, handler);
   }
@@ -62,7 +107,6 @@ export class RealMqttClient implements IMqttClient {
 
   once(event: 'connect', handler: () => void): void;
   once(event: 'error', handler: OnErrorCallback): void;
-  once(event: 'disconnect', handler: () => void): void;
   once(event: any, handler: any): void {
     this.client.once(event, handler);
   }

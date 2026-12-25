@@ -1,4 +1,3 @@
-import { exit } from 'process';
 import { DemoFimpMqttClient } from './mqtt/demo_client';
 import { IMqttClient } from './mqtt/interface';
 import { RealMqttClient } from './mqtt/real_client';
@@ -17,11 +16,11 @@ export async function connectHub(opts: {
     opts.username,
     opts.password,
     opts.demo,
+    { discardUnsentOnClose: true },
   );
-  fimp.once('disconnect', () => {
-    log.error('Disconnected from Futurehome Smarthub');
-    exit(1);
-  });
+  // MQTT.js reconnects by itself.
+  fimp.on('close', () => log.warn('No connection to Futurehome Smarthub'));
+  fimp.on('connect', () => log.info('Reconnected to Futurehome Smarthub'));
 
   return fimp;
 }
@@ -40,10 +39,12 @@ export async function connectHA(opts: {
     opts.mqttPassword,
     false,
   );
-  ha.once('disconnect', () => {
-    log.error("Disconnected from Home Assistant's MQTT broker");
-    exit(1);
-  });
+  ha.on('close', () =>
+    log.warn("No connection to Home Assistant's MQTT broker"),
+  );
+  ha.on('connect', () =>
+    log.info("Reconnected to Home Assistant's MQTT broker"),
+  );
 
   const retainedMessages = await waitForHARetainedMessages(ha);
 
@@ -56,12 +57,15 @@ function makeClient(
   username: string,
   password: string,
   demo: boolean,
+  behavior?: { discardUnsentOnClose: boolean },
 ): Promise<IMqttClient> {
   return new Promise((resolve, reject) => {
-    const client = demo ? new DemoFimpMqttClient() : new RealMqttClient();
+    const client = demo ? new DemoFimpMqttClient() : new RealMqttClient(behavior);
     client.connect(url, { port, username, password, protocolVersion: 4 });
     client.once('connect', () => resolve(client));
     client.once('error', reject);
+    // Without a listener, a connection error after startup ends the process.
+    client.on('error', (e) => log.warn(`MQTT error (${url}): ${e.message}`));
   });
 }
 

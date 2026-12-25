@@ -1,6 +1,9 @@
 import { IPublishPacket, OnErrorCallback, OnMessageCallback } from 'mqtt/*';
 
 export interface IMqttClient {
+  /** Whether there currently is a connection to the broker. */
+  readonly connected: boolean;
+
   connect(
     url: string,
     options: {
@@ -29,6 +32,7 @@ export interface IMqttClient {
 
   on(event: 'message', handler: OnMessageCallback): void;
   on(event: 'error', handler: OnErrorCallback): void;
+  on(event: 'connect' | 'close', handler: () => void): void;
 
   off(event: 'message', handler: OnMessageCallback): void;
   off(event: 'error', handler: OnErrorCallback): void;
@@ -40,5 +44,4 @@ export interface IMqttClient {
 
   once(event: 'connect', handler: () => void): void;
   once(event: 'error', handler: OnErrorCallback): void;
-  once(event: 'disconnect', handler: () => void): void;
 }
