@@ -81,6 +81,8 @@ export type HaDeviceConfig = {
     [key: string]: HaMqttComponent;
   };
   state_topic?: string;
-  availability_topic?: string;
+  /** The device is available when all of these are "online". */
+  availability?: { topic: string }[];
+  availability_mode?: 'all';
   qos: number;
 };

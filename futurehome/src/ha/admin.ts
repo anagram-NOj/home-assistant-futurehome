@@ -2,6 +2,7 @@ import { CommandHandlers } from './publish_device';
 import { HaDeviceConfig } from './ha_device_config';
 import { HaMqttComponent } from './mqtt_components/_component';
 import { ha } from './globals';
+import { hubConnectionTopic } from './hub_connection';
 import { log } from '../logger';
 import { abbreviateHaMqttKeys } from './abbreviate_ha_mqtt_keys';
 import { FimpResponse } from '../fimp/fimp';
@@ -63,7 +64,19 @@ export function exposeSmarthubTools(parameters: {
       hubId: parameters.hubId,
       deviceId,
       modeIds: parameters.modeIds,
+      availabilityTopic: hubConnectionTopic(parameters.hubIp),
     }),
+    // Always available, so that automations can react to a lost hub.
+    [`${deviceId}_connection`]: {
+      unique_id: `${deviceId}_connection`,
+      platform: 'binary_sensor',
+      entity_category: 'diagnostic',
+      device_class: 'connectivity',
+      name: 'Connection',
+      state_topic: hubConnectionTopic(parameters.hubIp),
+      payload_on: 'online',
+      payload_off: 'offline',
+    },
   };
 
   if (parameters.includeInclusionExclusionTools) {

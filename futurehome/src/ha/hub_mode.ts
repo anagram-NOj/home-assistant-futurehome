@@ -65,6 +65,7 @@ export function hubModeSelectComponent(parameters: {
   hubId: string;
   deviceId: string;
   modeIds: string[];
+  availabilityTopic: string;
 }): SelectComponent {
   return {
     unique_id: `${parameters.deviceId}_mode`,
@@ -74,8 +75,9 @@ export function hubModeSelectComponent(parameters: {
     options: parameters.modeIds,
     state_topic: hubModeStateTopic(parameters.hubId),
     command_topic: hubModeCommandTopic(parameters.hubId),
+    availability_topic: parameters.availabilityTopic,
     optimistic: false,
-  };
+  } as SelectComponent;
 }
 
 /**

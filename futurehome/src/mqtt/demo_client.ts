@@ -1,5 +1,5 @@
 import { OnErrorCallback, OnMessageCallback } from 'mqtt/*';
-import { IMqttClient } from './interface';
+import { IMqttClient, MqttWill } from './interface';
 import { Buffer } from 'buffer';
 import { FimpResponse } from '../fimp/fimp';
 import demo_data__state from './demo_data/state.json';
@@ -20,6 +20,7 @@ export class DemoFimpMqttClient implements IMqttClient {
       username: string;
       password: string;
       protocolVersion: 4;
+      will?: MqttWill;
     },
   ): void {
     setTimeout(() => {

@@ -1,6 +1,6 @@
 import { connect, MqttClient, OnErrorCallback, OnMessageCallback } from 'mqtt';
 import { log } from '../logger';
-import { IMqttClient } from './interface';
+import { IMqttClient, MqttWill } from './interface';
 
 export class RealMqttClient implements IMqttClient {
   private client: MqttClient;
@@ -26,6 +26,7 @@ export class RealMqttClient implements IMqttClient {
       username: string;
       password: string;
       protocolVersion: 4;
+      will?: MqttWill;
     },
   ): void {
     this.client = connect(url, options);

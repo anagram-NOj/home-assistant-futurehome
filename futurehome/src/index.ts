@@ -26,6 +26,7 @@ import {
   publishHubModeFromHouseResponse,
 } from './ha/hub_mode';
 import { publishSceneEvent } from './ha/scene_events';
+import { HubConnection, hubConnectionTopic } from './ha/hub_connection';
 
 (async () => {
   const hubIp = process.env.FH_HUB_IP || 'futurehome-smarthub.local';
@@ -60,6 +61,13 @@ import { publishSceneEvent } from './ha/scene_events';
     mqttPort,
     mqttUsername,
     mqttPassword,
+    // Published by the broker if this add-on stops or loses its connection
+    will: {
+      topic: hubConnectionTopic(hubIp),
+      payload: 'offline',
+      retain: true,
+      qos: 1,
+    },
   });
   setHa(ha);
   log.info('Connected to HA broker');
@@ -260,6 +268,11 @@ import { publishSceneEvent } from './ha/scene_events';
     }
   }
 
+  const hubConnection = new HubConnection((status) =>
+    ha.publish(hubConnectionTopic(hubIp), status, { retain: true, qos: 1 }),
+  );
+  ha.on('connect', () => hubConnection.republish());
+
   fimp.on('message', async (topic, buf) => {
     // `pt:j1c1/` topics carry gzip-compressed payloads (e.g. energy prices),
     // which nothing here uses. Skip them instead of failing JSON.parse.
@@ -283,6 +296,8 @@ import { publishSceneEvent } from './ha/scene_events';
               haUpdateState({ hubId, deviceState });
               await delay(50);
             }
+            // After the new values, so that old ones are never shown as current
+            hubConnection.stateReceived();
           }
 
           // Handle vinculum 'device's
@@ -412,6 +427,7 @@ import { publishSceneEvent } from './ha/scene_events';
   });
 
   const pollState = () => {
+    if (!fimp.connected) return;
     log.debug('Refreshing Vinculum state after 30 seconds...');
 
     pollVinculum('state').catch((e) => log.warn('Failed to request state', e));
@@ -421,9 +437,11 @@ import { publishSceneEvent } from './ha/scene_events';
   // Then poll every 30 seconds
   if (!demoMode) {
     setInterval(pollState, 30 * 1000);
+    setInterval(() => hubConnection.check(), 5 * 1000);
   }
 
   const pollHubMode = () => {
+    if (!fimp.connected) return;
     pollVinculum('house')
       .then((houseResponse) =>
         publishHubModeFromHouseResponse({ hubId, houseResponse }),
@@ -434,9 +452,16 @@ import { publishSceneEvent } from './ha/scene_events';
   // missed (the Modeswitch may not emit a device-level event we can observe).
   if (!demoMode) {
     setInterval(pollHubMode, 30 * 1000);
+
+    // Catch up right away once the hub is back
+    fimp.on('connect', () => {
+      pollState();
+      pollHubMode();
+    });
   }
 
   const pollDevices = () => {
+    if (!fimp.connected) return;
     log.debug('Refreshing Vinculum devices after 30 minutes...');
 
     pollVinculum('device').catch((e) =>
@@ -452,6 +477,7 @@ import { publishSceneEvent } from './ha/scene_events';
   // occasionally, so ask for it to get availability right after startup and
   // keep it up to date. The report is handled by the FIMP message handler.
   const pollNodeAvailability = () => {
+    if (!fimp.connected) return;
     fimp.publish(
       'pt:j1/mt:cmd/rt:ad/rn:zw/ad:1',
       JSON.stringify({

@@ -36,6 +36,7 @@ import {
 } from '../thingsplex/thingsplex';
 import { abbreviateHaMqttKeys } from './abbreviate_ha_mqtt_keys';
 import { ha } from './globals';
+import { hubConnectionTopic } from './hub_connection';
 import { HaDeviceConfig } from './ha_device_config';
 import { HaMqttComponent } from './mqtt_components/_component';
 
@@ -390,7 +391,11 @@ export function haPublishDevice(parameters: {
     },
     components: components,
     state_topic: stateTopic,
-    availability_topic: availabilityTopic,
+    availability: [
+      { topic: hubConnectionTopic(parameters.hubIp) },
+      { topic: availabilityTopic },
+    ],
+    availability_mode: 'all',
     qos: 2,
   };
 

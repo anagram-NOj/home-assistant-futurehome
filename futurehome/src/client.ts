@@ -1,5 +1,5 @@
 import { DemoFimpMqttClient } from './mqtt/demo_client';
-import { IMqttClient } from './mqtt/interface';
+import { IMqttClient, MqttWill } from './mqtt/interface';
 import { RealMqttClient } from './mqtt/real_client';
 import { log } from './logger';
 
@@ -30,6 +30,7 @@ export async function connectHA(opts: {
   mqttPort: number;
   mqttUsername: string;
   mqttPassword: string;
+  will: MqttWill;
 }): Promise<{ ha: IMqttClient; retainedMessages: RetainedMessage[] }> {
   const url = `mqtt://${opts.mqttHost}`;
   const ha = await makeClient(
@@ -38,6 +39,7 @@ export async function connectHA(opts: {
     opts.mqttUsername,
     opts.mqttPassword,
     false,
+    { will: opts.will },
   );
   ha.on('close', () =>
     log.warn("No connection to Home Assistant's MQTT broker"),
@@ -51,17 +53,27 @@ export async function connectHA(opts: {
   return { ha, retainedMessages };
 }
 
+type ClientOptions = { discardUnsentOnClose?: boolean; will?: MqttWill };
+
 function makeClient(
   url: string,
   port: number,
   username: string,
   password: string,
   demo: boolean,
-  behavior?: { discardUnsentOnClose: boolean },
+  { discardUnsentOnClose = false, will }: ClientOptions = {},
 ): Promise<IMqttClient> {
   return new Promise((resolve, reject) => {
-    const client = demo ? new DemoFimpMqttClient() : new RealMqttClient(behavior);
-    client.connect(url, { port, username, password, protocolVersion: 4 });
+    const client = demo
+      ? new DemoFimpMqttClient()
+      : new RealMqttClient({ discardUnsentOnClose });
+    client.connect(url, {
+      port,
+      username,
+      password,
+      protocolVersion: 4,
+      ...(will ? { will } : {}),
+    });
     client.once('connect', () => resolve(client));
     client.once('error', reject);
     // Without a listener, a connection error after startup ends the process.

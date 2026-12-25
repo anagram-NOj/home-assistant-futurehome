@@ -1,5 +1,12 @@
 import { IPublishPacket, OnErrorCallback, OnMessageCallback } from 'mqtt/*';
 
+export type MqttWill = {
+  topic: string;
+  payload: string;
+  retain: boolean;
+  qos: 0 | 1 | 2;
+};
+
 export interface IMqttClient {
   /** Whether there currently is a connection to the broker. */
   readonly connected: boolean;
@@ -11,6 +18,7 @@ export interface IMqttClient {
       username: string;
       password: string;
       protocolVersion: 4;
+      will?: MqttWill;
     },
   ): void;
 
