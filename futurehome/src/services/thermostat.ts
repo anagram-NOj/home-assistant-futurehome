@@ -198,10 +198,10 @@ export function thermostat__components(
     climateComponent.action_template = `{% set state = value_json['${svc.addr}'].state | default('idle') %}{{ {'idle': 'idle', 'heat': 'heating', 'cool': 'cooling', 'fan': 'fan'}.get(state, 'off') }}`;
   }
 
-  // Add temperature ranges if available
-  if (minTemp !== undefined) {
-    climateComponent.min_temp = minTemp;
-  }
+  // Add temperature ranges if available. Some thermostats (e.g. Heatit Z-TRM3)
+  // don't report one. Home Assistant would then not go below 7 °C, but 5 °C is
+  // a common frost protection setpoint which the hub itself uses too.
+  climateComponent.min_temp = minTemp ?? 5;
   if (maxTemp !== undefined) {
     climateComponent.max_temp = maxTemp;
   }
