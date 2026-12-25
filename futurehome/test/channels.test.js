@@ -93,3 +93,51 @@ test('a Fibaro Double Switch 2 keeps both outputs', () => {
 test('a Fibaro Single Switch 2 without its output is left alone', () => {
   assert.deepEqual(merged([fibaro[0], fibaro[2]]), []);
 });
+
+test('nothing of a Fibaro Single Switch 2 is lost', () => {
+  const change = (d, name, services) => ({
+    ...d,
+    client: { name },
+    services: { ...d.services, ...services },
+  });
+  const [main, output, input] = fibaro;
+  const find = (devices, id) => findMergedChannels(devices).services.get(id);
+
+  // A meter with units that the output doesn't have
+  const meter = { ...svc, props: { sup_units: ['W', 'kWh'] } };
+  const withMeter = change(main, 'Utelys', { meter_elec: meter });
+  assert.ok(find([withMeter, output, input], 25).some((s) => s.svcName === 'meter_elec'));
+
+  // An input that is in use, or does more than expected
+  const named = find([main, output, change(input, 'Garage')], 25).at(-1);
+  assert.deepEqual(named.overrides, { name: 'Garage', enabled_by_default: true });
+  const extended = change(input, 'x', { sensor_temp: svc });
+  assert.deepEqual(merged([main, output, extended]), [24]);
+});
+
+test('several Fibaro switches of the same type are kept apart', () => {
+  const other = fibaro.map((d) => ({
+    ...d,
+    id: d.id + 100,
+    thing: 99,
+    fimp: { ...d.fimp, address: '12' },
+  }));
+  const { services } = findMergedChannels([...fibaro, ...other]);
+  assert.ok(services.get(25).every((s) => s.device.id < 100));
+  assert.ok(services.get(125).every((s) => s.device.id > 100));
+});
+
+test('switches of other types are left as they are', () => {
+  for (const modelAlias of ['Fibaro - Wall Plug', 'Fibaro - Double Switch 2 - FGS-223', '', undefined]) {
+    assert.deepEqual(merged(fibaro.map((d) => ({ ...d, modelAlias }))), []);
+  }
+});
+
+test('of all sample devices, only the Z-TRM3 is changed', () => {
+  const { services, mergedIds } = findMergedChannels(demoDevices);
+  assert.equal(mergedIds.size, 4);
+  assert.deepEqual(
+    [...services].filter(([, merged]) => merged.length).map(([id]) => id),
+    [166],
+  );
+});

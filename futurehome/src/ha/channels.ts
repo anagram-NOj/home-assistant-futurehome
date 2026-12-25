@@ -45,27 +45,31 @@ function mainServices(device: VinculumPd7Device): string[] {
     .map(([name]) => name);
 }
 
+/** The name given by the user. Until renamed, it is e.g. "Heatit - Z-TRM3 ch_2". */
+function ownName(device: VinculumPd7Device): string | undefined {
+  const model = device.modelAlias ?? '';
+  const name = device.client?.name?.trim() ?? '';
+  return name && !(model && name.startsWith(model)) ? name : undefined;
+}
+
 function describeSensor(device: VinculumPd7Device): {
   name: string;
   enabled_by_default: boolean;
 } {
   const model = device.modelAlias ?? '';
   const channel = device.fimp?.group ?? '';
-  const name = device.client?.name?.trim() ?? '';
-
-  // Until renamed by the user, it is e.g. "Heatit - Z-TRM3 ch_2"
-  const hasOwnName = !!name && !(model && name.startsWith(model));
+  const name = ownName(device);
 
   const zTrm3Name = model.includes('Z-TRM3') ? zTrm3Sensors[channel] : undefined;
   if (zTrm3Name) {
     return {
       name: zTrm3Name,
       // The external sensor is optional, and reports 0 °C when not connected
-      enabled_by_default: channel !== 'ch_3' || hasOwnName,
+      enabled_by_default: channel !== 'ch_3' || !!name,
     };
   }
   return {
-    name: hasOwnName ? name : `Temperature ${channel}`,
+    name: name ?? `Temperature ${channel}`,
     enabled_by_default: true,
   };
 }
@@ -114,10 +118,22 @@ function mergeThermostat(
   result.services.set(thermostat.id, services);
 }
 
+/** Whether a service offers nothing more than the same one on another channel. */
+function repeats(
+  svc: VinculumPd7Service,
+  other: VinculumPd7Service | undefined,
+): boolean {
+  const units: string[] = svc.props?.sup_units ?? [];
+  const otherUnits: string[] = other?.props?.sup_units ?? [];
+  return !!other?.enabled && units.every((unit) => otherUnits.includes(unit));
+}
+
 /**
  * Finds the parts of a Fibaro Single Switch 2. It has one output (channel 1).
- * Channel 2 only follows the S2 input and doesn't control anything. The root
- * repeats channel 1, and has the alarms and scenes of the whole device.
+ * Channel 2 is the S2 input, which is only used for associations with other
+ * devices. The root repeats channel 1, and has the alarms and scenes of the
+ * whole device.
+ * https://support.futurehome.no/hc/en-no/articles/213341186
  *
  * The Double Switch 2 (FGS-223) looks the same, but has an output on each
  * channel. That is why this depends on the model.
@@ -138,27 +154,32 @@ function mergeFibaroSingleSwitch(
   }
 
   const services: MergedService[] = [];
-  const merge = (
-    device: VinculumPd7Device | undefined,
-    include: (svcName: string) => boolean,
-    overrides?: MergedService['overrides'],
-  ) => {
-    if (!device) {
-      return;
-    }
-    for (const svcName of mainServices(device).filter(include)) {
-      const svc = device.services![svcName];
-      services.push({ device, svcName, svc, overrides });
-    }
-    result.mergedIds.add(device.id);
-  };
 
-  const known = mainServices(output);
-  merge(find('ch_0'), (svcName) => !known.includes(svcName));
-  merge(find('ch_2'), (svcName) => svcName === 'out_bin_switch', {
-    name: 'S2 input',
-    enabled_by_default: false,
-  });
+  const root = find('ch_0');
+  if (root) {
+    for (const svcName of mainServices(root)) {
+      const svc = root.services![svcName];
+      if (!repeats(svc, output.services?.[svcName])) {
+        services.push({ device: root, svcName, svc });
+      }
+    }
+    result.mergedIds.add(root.id);
+  }
+
+  // Leave the input alone if it turns out to offer more than expected
+  const input = find('ch_2');
+  if (input && mainServices(input).join() === 'out_bin_switch') {
+    const name = ownName(input);
+    services.push({
+      device: input,
+      svcName: 'out_bin_switch',
+      svc: input.services!.out_bin_switch,
+      // Somebody who has named it is probably using it
+      overrides: { name: name ?? 'S2 input', enabled_by_default: !!name },
+    });
+    result.mergedIds.add(input.id);
+  }
+
   result.services.set(output.id, services);
 }
 
