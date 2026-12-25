@@ -1,9 +1,9 @@
 # https://developers.home-assistant.io/docs/add-ons/configuration#add-on-config
-name: Futurehome
-version: '1.9.1'
+name: Futurehome (test)
+version: '1.9.1-test.1'
 slug: futurehome
 description: Local Futurehome Smarthub integration
-url: 'https://github.com/adrianjagielak/home-assistant-futurehome'
+url: 'https://github.com/anagram-NOj/home-assistant-futurehome'
 arch:
   - armhf
   - armv7
@@ -36,5 +36,3 @@ schema:
   ignore_availability_reports: 'bool?'
   demo_mode: 'bool?'
   show_debug_log: 'bool?'
-
-image: 'ghcr.io/adrianjagielak/{arch}-home-assistant-futurehome'
