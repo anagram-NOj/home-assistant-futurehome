@@ -93,16 +93,19 @@ export function hubModeCommandHandlers(parameters: {
         return; // ignore unknown modes
       }
 
-      // Optimistically reflect the change in Home Assistant right away; the
-      // hub's `evt.pd7.notify` and the periodic house poll will confirm it.
-      publishHubModeState({ hubId: parameters.hubId, mode: payload });
-
       if (parameters.demoMode) {
+        publishHubModeState({ hubId: parameters.hubId, mode: payload });
         return;
       }
 
+      // Don't show the new mode until the hub has accepted it: automations
+      // act on it. If this fails, Home Assistant keeps showing the old mode.
       try {
-        await setVinculumMode(payload);
+        const response = await setVinculumMode(payload);
+        if (response.val?.success === false) {
+          throw new Error(`The hub rejected mode "${payload}"`);
+        }
+        publishHubModeState({ hubId: parameters.hubId, mode: payload });
       } catch (e) {
         log.error('Failed to set Futurehome mode', e);
       }
