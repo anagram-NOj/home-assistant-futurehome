@@ -48,6 +48,12 @@ export type CommandHandlers = {
   [topic: string]: (payload: string) => Promise<void>;
 };
 
+// Information about the other devices on the hub, for services that need it.
+export type ServiceContext = {
+  devices: VinculumPd7Device[];
+  topicPrefixForDevice: (device: VinculumPd7Device) => string;
+};
+
 function ignoreService(
   _topicPrefix: string,
   _device: VinculumPd7Device,
@@ -63,6 +69,7 @@ const serviceHandlers: {
     device: VinculumPd7Device,
     svc: VinculumPd7Service,
     svcName: string,
+    context: ServiceContext,
   ) => ServiceComponentsCreationResult | undefined;
 } = {
   alarm_appliance: _alarm__components,
@@ -205,6 +212,8 @@ export function haPublishDevice(parameters: {
   demoMode: boolean;
   hubIp: string;
   vinculumDeviceData: VinculumPd7Device;
+  // All devices on the hub, including `vinculumDeviceData`.
+  allDevices: VinculumPd7Device[];
   deviceInclusionReport: InclusionReport | undefined;
   thingsplexUsername: string;
   thingsplexPassword: string;
@@ -214,7 +223,9 @@ export function haPublishDevice(parameters: {
   const handlers: CommandHandlers = {};
 
   // e.g. "homeassistant/device/futurehome_123456_1"
-  const topicPrefix = `homeassistant/device/futurehome_${parameters.hubId}_${parameters.vinculumDeviceData.id}`;
+  const topicPrefixForDevice = (device: VinculumPd7Device) =>
+    `homeassistant/device/futurehome_${parameters.hubId}_${device.id}`;
+  const topicPrefix = topicPrefixForDevice(parameters.vinculumDeviceData);
 
   for (const [svcName, svc] of Object.entries(
     parameters.vinculumDeviceData.services ?? {},
@@ -252,6 +263,7 @@ export function haPublishDevice(parameters: {
       parameters.vinculumDeviceData,
       svc,
       svcName,
+      { devices: parameters.allDevices, topicPrefixForDevice },
     );
     if (!result) {
       continue;

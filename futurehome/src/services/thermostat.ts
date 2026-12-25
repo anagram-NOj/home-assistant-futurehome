@@ -1,5 +1,4 @@
 import { sendFimpMsg } from '../fimp/fimp';
-import { replaceSvcInAddr } from '../fimp/helpers';
 import {
   VinculumPd7Device,
   VinculumPd7Service,
@@ -9,14 +8,54 @@ import { ClimateComponent } from '../ha/mqtt_components/climate';
 import {
   CommandHandlers,
   ServiceComponentsCreationResult,
+  ServiceContext,
 } from '../ha/publish_device';
 import { haGetCachedState } from '../ha/update_state';
+
+/**
+ * Finds the temperature sensor that belongs to a thermostat.
+ *
+ * Usually `sensor_temp` is a service on the thermostat's own device. On
+ * multi-channel devices (e.g. Heatit Z-TRM3) the sensors are separate Vinculum
+ * devices on other channels of the same `thing`, and the one the user selected
+ * as the main sensor is marked with `thing_role: "main"`.
+ */
+function findTemperatureSensor(
+  topicPrefix: string,
+  device: VinculumPd7Device,
+  context: ServiceContext,
+): { stateTopic: string; addr: string } | undefined {
+  const ownSensor = device.services?.sensor_temp;
+  if (ownSensor?.addr) {
+    return { stateTopic: `${topicPrefix}/state`, addr: ownSensor.addr };
+  }
+
+  if (device.thing === undefined || device.thing === null) {
+    return undefined;
+  }
+  for (const sibling of context.devices) {
+    const sensor = sibling.services?.sensor_temp;
+    if (
+      sibling.thing === device.thing &&
+      sensor?.addr &&
+      sensor.props?.thing_role === 'main'
+    ) {
+      return {
+        stateTopic: `${context.topicPrefixForDevice(sibling)}/state`,
+        addr: sensor.addr,
+      };
+    }
+  }
+
+  return undefined;
+}
 
 export function thermostat__components(
   topicPrefix: string,
   device: VinculumPd7Device,
   svc: VinculumPd7Service,
   _svcName: string,
+  context: ServiceContext,
 ): ServiceComponentsCreationResult | undefined {
   const components: Record<string, HaMqttComponent> = {};
   const commandHandlers: CommandHandlers = {};
@@ -131,10 +170,12 @@ export function thermostat__components(
     temperature_unit: 'C',
   };
 
-  // Add current temperature from paired sensor_temp service
-  const sensorTempAddr = replaceSvcInAddr(svc.addr, 'sensor_temp');
-  climateComponent.current_temperature_topic = stateTopic;
-  climateComponent.current_temperature_template = `{{ value_json['${sensorTempAddr}'].sensor | default(0) }}`;
+  // Add current temperature from the paired sensor_temp service, if there is one
+  const temperatureSensor = findTemperatureSensor(topicPrefix, device, context);
+  if (temperatureSensor) {
+    climateComponent.current_temperature_topic = temperatureSensor.stateTopic;
+    climateComponent.current_temperature_template = `{{ value_json['${temperatureSensor.addr}'].sensor | default(0) }}`;
+  }
 
   // Add action/state reporting if supported
   if (supStates.length > 0) {

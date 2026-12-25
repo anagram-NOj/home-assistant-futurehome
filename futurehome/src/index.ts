@@ -193,6 +193,7 @@ import { publishSceneEvent } from './ha/scene_events';
           demoMode,
           hubIp,
           vinculumDeviceData,
+          allDevices: devices.val.param.device,
           deviceInclusionReport,
           thingsplexUsername,
           thingsplexPassword,
