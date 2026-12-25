@@ -95,6 +95,25 @@ test('the channels of a thermostat are one device', () => {
   );
 });
 
+test('the channels of a Fibaro Single Switch 2 are one device', async () => {
+  for (const id of [24, 26]) {
+    assert.ok(!ha.topics[`${PREFIX}_${id}/config`], `device ${id}`);
+  }
+  const output = component(25, addr('out_bin_switch', '11_1'));
+  const input = component(25, addr('out_bin_switch', '11_2'));
+  assert.equal(output.stat_t, undefined);
+  assert.deepEqual(
+    [input.name, input.en, input.stat_t],
+    ['S2 input', false, `${PREFIX}_26/state`],
+  );
+  assert.equal(component(25, addr('out_bin_switch', '11_0')), undefined);
+  assert.ok(component(25, `${addr('scene_ctrl', '11_0')}_scene_event`));
+
+  await ha.publish(output.cmd_t, 'ON');
+  const command = await waitFor(() => hub.commands[0], 'the command');
+  assert.equal(command.topic, `pt:j1/mt:cmd${addr('out_bin_switch', '11_1')}`);
+});
+
 test('devices of an earlier version are removed before the thermostat is published', () => {
   const index = (topic, empty) =>
     ha.history.findIndex(([t, p]) => t === topic && (p === '') === empty);

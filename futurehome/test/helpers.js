@@ -103,25 +103,54 @@ const devices = [
   },
 ];
 
-// The channels of a Heatit Z-TRM3, with names as a user could have set them
-const channel = (id, group, name, services) => ({
+const interfaces = {
+  alarm_heat: ['evt.alarm.report'],
+  meter_elec: ['evt.meter.report'],
+  out_bin_switch: ['cmd.binary.set', 'evt.binary.report'],
+  scene_ctrl: ['evt.scene.report'],
+};
+
+// The channels of multi-channel devices, with names as a user could have set them
+const channel = (id, group, name, services, node = {}) => ({
   id,
   client: { name },
   thing: 12,
   modelAlias: 'Heatit - Z-TRM3',
   fimp: { adapter: 'zwave-ad', address: '7', group },
+  ...node,
   services: Object.fromEntries(
     Object.entries({ dev_sys: {}, ...services }).map(([service, props]) => [
       service,
       {
-        addr: addr(service, `7_${group.slice(3)}`),
+        addr: addr(service, `${node.fimp?.address ?? 7}_${group.slice(3)}`),
         enabled: true,
-        intf: service === 'meter_elec' ? ['evt.meter.report'] : [],
+        intf: interfaces[service] ?? [],
         props,
       },
     ]),
   ),
 });
+const fibaroChannel = (id, group, name, services) =>
+  channel(id, group, name, services, {
+    thing: 24,
+    modelAlias: 'Fibaro - Single Switch 2 - FGS-213',
+    fimp: { adapter: 'zwave-ad', address: '11', group },
+  });
+const fibaro = [
+  fibaroChannel(24, 'ch_0', 'Utelys', {
+    out_bin_switch: {},
+    meter_elec: { sup_units: ['W'] },
+    alarm_heat: { sup_events: ['overheat'] },
+    scene_ctrl: {},
+  }),
+  fibaroChannel(25, 'ch_1', 'Utelys', {
+    out_bin_switch: {},
+    meter_elec: { sup_units: ['W'] },
+  }),
+  fibaroChannel(26, 'ch_2', 'Fibaro - Single Switch 2 - FGS-213 ch_2', {
+    out_bin_switch: {},
+  }),
+];
 const heating = {
   meter_elec: { sup_units: ['W', 'kWh'] },
   thermostat: { sup_modes: ['off', 'heat'], sup_setpoints: ['heat'] },
@@ -137,7 +166,7 @@ const zTrm3 = [
     sensor_temp: { sup_units: ['C'], thing_role: 'main' },
   }),
 ];
-devices.push(...zTrm3);
+devices.push(...zTrm3, ...fibaro);
 
 const value = (val, extra = {}) => ({ ts: '2026-12-25 12:00:00 +0100', val, ...extra });
 /** Values that tests can change */
@@ -196,6 +225,20 @@ const state = () => [
       },
     ],
   },
+  ...[
+    [24, 0, false],
+    [25, 1, false],
+    [26, 2, true],
+  ].map(([id, ch, val]) => ({
+    id,
+    services: [
+      {
+        name: 'out_bin_switch',
+        addr: addr('out_bin_switch', `11_${ch}`),
+        attributes: [{ name: 'binary', values: [value(val)] }],
+      },
+    ],
+  })),
   ...[
     [14, 2, 16.8],
     [15, 3, 0],
@@ -317,4 +360,4 @@ function startAddon(ha) {
   return addon;
 }
 
-module.exports = { hubState, HUB_ID, zTrm3, addr, sleep, waitFor, startHub, startHomeAssistant, startAddon };
+module.exports = { fibaro, hubState, HUB_ID, zTrm3, addr, sleep, waitFor, startHub, startHomeAssistant, startAddon };

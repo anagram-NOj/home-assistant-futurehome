@@ -35,12 +35,11 @@ import {
   loginToThingsplex,
 } from '../thingsplex/thingsplex';
 import { abbreviateHaMqttKeys } from './abbreviate_ha_mqtt_keys';
+import { MergedService } from './channels';
 import { ha } from './globals';
 import { hubConnectionTopic } from './hub_connection';
 import { HaDeviceConfig } from './ha_device_config';
 import { HaMqttComponent } from './mqtt_components/_component';
-import { SensorComponent } from './mqtt_components/sensor';
-import { ThermostatSensor } from './thermostat_channels';
 
 export type ServiceComponentsCreationResult = {
   components: { [key: string]: HaMqttComponent };
@@ -219,8 +218,8 @@ export function haPublishDevice(parameters: {
   vinculumDeviceData: VinculumPd7Device;
   // All devices on the hub, including `vinculumDeviceData`.
   allDevices: VinculumPd7Device[];
-  // Sensors on other channels of this thermostat, shown as part of it.
-  thermostatSensors?: ThermostatSensor[];
+  // Services on other channels of this device, shown as part of it.
+  mergedServices?: MergedService[];
   deviceInclusionReport: InclusionReport | undefined;
   thingsplexUsername: string;
   thingsplexPassword: string;
@@ -280,19 +279,25 @@ export function haPublishDevice(parameters: {
     Object.assign(handlers, result.commandHandlers);
   }
 
-  for (const sensor of parameters.thermostatSensors ?? []) {
-    components[sensor.svc.addr] = {
-      ..._sensor_numeric__components(
-        topicPrefixForDevice(sensor.device),
-        sensor.device,
-        sensor.svc,
-        'sensor_temp',
-      )?.components[sensor.svc.addr],
-      name: sensor.name,
-      state_class: 'measurement',
-      state_topic: `${topicPrefixForDevice(sensor.device)}/state`,
-      enabled_by_default: sensor.enabledByDefault,
-    } as SensorComponent;
+  for (const merged of parameters.mergedServices ?? []) {
+    const { device, svcName, svc, overrides } = merged;
+    if (!shouldPublishService(svcName, device.services ?? {})) {
+      continue;
+    }
+    const prefix = topicPrefixForDevice(device);
+    const result = serviceHandlers[svcName]?.(prefix, device, svc, svcName, {
+      devices: parameters.allDevices,
+      topicPrefixForDevice,
+    });
+    for (const [id, component] of Object.entries(result?.components ?? {})) {
+      components[id] = {
+        // The state is still published for the channel it belongs to
+        state_topic: `${prefix}/state`,
+        ...component,
+        ...overrides,
+      } as HaMqttComponent;
+    }
+    Object.assign(handlers, result?.commandHandlers);
   }
 
   if (

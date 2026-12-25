@@ -27,7 +27,7 @@ import {
 } from './ha/hub_mode';
 import { publishSceneEvent } from './ha/scene_events';
 import { restoreHeatingStatuses } from './ha/heating_action';
-import { findThermostatChannels } from './ha/thermostat_channels';
+import { findMergedChannels } from './ha/channels';
 import { HubConnection, hubConnectionTopic } from './ha/hub_connection';
 
 (async () => {
@@ -183,10 +183,10 @@ import { HubConnection, hubConnectionTopic } from './ha/hub_connection';
 
   const vinculumDevicesToHa = async (devices: FimpResponse) => {
     const commandHandlers: CommandHandlers = {};
-    const channels = findThermostatChannels(devices.val.param.device);
+    const channels = findMergedChannels(devices.val.param.device);
 
     // Devices published by an earlier version have to be gone before their
-    // sensors are added to the thermostat, since the unique IDs are the same.
+    // entities are added to another device, since the unique IDs are the same.
     const obsolete = [...channels.mergedIds]
       .map((id) => `homeassistant/device/futurehome_${hubId}_${id}/config`)
       .filter((topic) => publishedConfigs.delete(topic));
@@ -226,7 +226,7 @@ import { HubConnection, hubConnectionTopic } from './ha/hub_connection';
           hubIp,
           vinculumDeviceData,
           allDevices: devices.val.param.device,
-          thermostatSensors: channels.sensors.get(device.id),
+          mergedServices: channels.services.get(device.id),
           deviceInclusionReport,
           thingsplexUsername,
           thingsplexPassword,
