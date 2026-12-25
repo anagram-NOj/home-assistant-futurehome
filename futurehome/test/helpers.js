@@ -105,7 +105,8 @@ const devices = [
 
 const interfaces = {
   alarm_heat: ['evt.alarm.report'],
-  meter_elec: ['evt.meter.report'],
+  alarm_power: ['evt.alarm.report'],
+  meter_elec: ['cmd.meter.reset', 'evt.meter.report'],
   out_bin_switch: ['cmd.binary.set', 'evt.binary.report'],
   scene_ctrl: ['evt.scene.report'],
 };
@@ -139,13 +140,14 @@ const fibaroChannel = (id, group, name, services) =>
 const fibaro = [
   fibaroChannel(24, 'ch_0', 'Utelys', {
     out_bin_switch: {},
-    meter_elec: { sup_units: ['W'] },
+    meter_elec: { sup_units: [] },
     alarm_heat: { sup_events: ['overheat'] },
+    alarm_power: { sup_events: ['over_current'] },
     scene_ctrl: {},
   }),
   fibaroChannel(25, 'ch_1', 'Utelys', {
     out_bin_switch: {},
-    meter_elec: { sup_units: ['W'] },
+    meter_elec: { sup_units: ['W', 'power_factor'] },
   }),
   fibaroChannel(26, 'ch_2', 'Fibaro - Single Switch 2 - FGS-213 ch_2', {
     out_bin_switch: {},

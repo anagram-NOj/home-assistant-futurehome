@@ -79,6 +79,7 @@ test('a Fibaro Single Switch 2 becomes one device', () => {
     services.get(25).map((s) => [s.device.id, s.svcName, s.overrides?.enabled_by_default]),
     [
       [24, 'alarm_heat', undefined],
+      [24, 'alarm_power', undefined],
       [24, 'scene_ctrl', undefined],
       [26, 'out_bin_switch', false],
     ],
