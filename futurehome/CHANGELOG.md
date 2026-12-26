@@ -1,5 +1,9 @@
 <!-- https://developers.home-assistant.io/docs/add-ons/presentation#keeping-a-changelog -->
 
+## 1.9.1-test.6 (26.12.2026)
+
+- The house modes are listed as Home, Sleep, Away, Vacation instead of alphabetically.
+
 ## 1.9.1-test.5 (25.12.2026)
 
 - The channels of a Fibaro Single Switch 2 (FGS-213) are shown as one device, with its alarms and scenes. The S2 input is disabled by default. The Double Switch 2 (FGS-223) is unchanged, since it has two outputs.
